@@ -22,6 +22,7 @@
   * { box-sizing: border-box; }
   html {
     height: 100%;
+    overscroll-behavior: none;
     background:
       radial-gradient(900px 500px at 50% -10%, rgba(30,90,80,.35), transparent 60%),
       radial-gradient(700px 420px at 50% 115%, rgba(120,90,20,.28), transparent 60%),
@@ -263,6 +264,8 @@
   /* ---------- Swipe picker: every action is a round button ---------- */
   .actions {
     width: 100%; max-width: 440px;
+    touch-action: pan-x;
+    user-select: none; -webkit-user-select: none;
     animation: fade 1s ease 0.8s both;
   }
   @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -272,14 +275,20 @@
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     overscroll-behavior-x: contain;
+    touch-action: pan-x;                    /* sideways = native scroll, downwards = our gesture */
     scrollbar-width: none;
     /* half the rail on each side, so the first and last button can sit in the middle */
-    padding: 16px calc(50% - var(--orb) / 2);
+    /* A scroller clips anything outside it, so leave room for the glow above and for the
+       glow + pull below; the negative margins keep the buttons where they were. */
+    padding: 40px calc(50% - var(--orb) / 2) 66px;
+    margin: -24px 0 -26px;
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
             mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
   }
   .rail::-webkit-scrollbar { display: none; }
   .orb {
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
     --k: 0;                                 /* 1 = centred, 0 = far from centre (set by JS) */
     flex: none;
     width: var(--orb); height: var(--orb);
@@ -295,14 +304,18 @@
       0 4px 12px rgba(0,0,0,.5),
       0 0 calc(var(--k) * 22px) rgba(226,189,90,calc(var(--k) * .55)),
       inset 0 1px 0 rgba(255,243,207,.12);
-    transform: scale(calc(.78 + var(--k) * .42));
+    --pull: 0px;                            /* how far the centred button is being pulled down */
+    transform: translateY(var(--pull)) scale(calc(.78 + var(--k) * .42));
+    transition: transform .25s cubic-bezier(.3,1.4,.5,1);
     opacity: calc(.45 + var(--k) * .55);
     color: var(--gold-2);
     cursor: pointer;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
   }
-  .orb svg { width: 44%; height: 44%; }
+  .orb svg { width: 44%; height: 44%; pointer-events: none; }
+  .actions.pulling .orb { transition: none; }
+  .orb.ready { box-shadow: 0 0 0 3px var(--gold-1), 0 0 30px rgba(226,189,90,.8); }
   .orb.primary {                            /* WhatsApp: solid gold */
     border-color: transparent;
     background: linear-gradient(135deg, var(--gold-3), var(--gold-1) 45%, var(--gold-2));
@@ -311,7 +324,7 @@
   .orb.primary svg { fill: currentColor; }
   .orb.outline svg { fill: none; stroke: url(#icon-gold); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .picked {
-    margin-top: 2px;
+    margin-top: -8px;
     text-align: center;
     font: 700 15px/1.2 "Rajdhani", system-ui, sans-serif;
     letter-spacing: .26em;
@@ -325,8 +338,12 @@
     font-size: 11px; letter-spacing: .3em; text-transform: uppercase;
     color: var(--muted);
   }
-  .swipe span { display: inline-block; animation: nudge 1.6s ease-in-out infinite; }
-  @keyframes nudge { 50% { transform: translateX(6px); } }
+  .swipe span { display: inline-block; margin: 0 .25em; color: var(--gold-2); }
+  .swipe .side { animation: nudge 1.6s ease-in-out infinite; }
+  .swipe .down { animation: drop 1.6s ease-in-out .8s infinite; }
+  @keyframes nudge { 50% { transform: translateX(5px); } }
+  @keyframes drop { 50% { transform: translateY(4px); } }
+  .swipe.flash { color: var(--gold-1); }
 
   /* very narrow phones: drop the tagline so the contacts still fit */
   @media (max-width: 340px) {
@@ -462,7 +479,7 @@
       </button>
     </nav>
     <div class="picked" id="picked" aria-live="polite"></div>
-    <div class="swipe" id="swipe">Swipe <span>›</span> · tap to open</div>
+    <div class="swipe" id="swipe">Swipe <span class="side">‹ ›</span> to choose · swipe <span class="down">↓</span> to open</div>
   </div>
   <div class="hint" id="hint" hidden>Tap the card for 3D motion</div>
 
@@ -643,7 +660,7 @@
     "END:VCARD",
   ].filter(Boolean).join("\r\n");
 
-  $("save").onclick = () => {
+  const saveContact = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([vcard], { type: "text/vcard" }));
     a.download = savedName.toLowerCase().replace(/\s+/g, "-") + ".vcf";
@@ -651,9 +668,10 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
-  // Swipe picker: the button nearest the middle grows and is named below; tapping a side
-  // button brings it to the middle first, tapping the middle one opens it.
-  const rail = $("rail");
+  // Swipe picker: swipe sideways to choose (the button nearest the middle grows and is named
+  // below), then swipe down to open it. Taps never open anything; tapping a side button
+  // just brings it to the middle.
+  const rail = $("rail"), actions = rail.closest(".actions");
   const orbs = () => [...rail.querySelectorAll(".orb")];
   const offsetFromMiddle = (el) => {
     const r = rail.getBoundingClientRect(), o = el.getBoundingClientRect();
@@ -676,16 +694,64 @@
   rail.addEventListener("scroll", () => {
     if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); }); }
   }, { passive: true });
-  rail.addEventListener("scroll", () => ($("swipe").style.visibility = "hidden"), { once: true, passive: true });
-  rail.addEventListener("click", (e) => {
-    const orb = e.target.closest(".orb");
-    if (!orb || Math.abs(offsetFromMiddle(orb)) < 12) return;   // centred: let it open
-    e.preventDefault();
-    e.stopPropagation();                                          // also stops Save contact's own handler
-    rail.scrollBy({ left: offsetFromMiddle(orb), behavior: "smooth" });
-  }, true);
   addEventListener("resize", update);
   update();
+
+  const open = (orb) => {
+    if (orb.id === "save") return saveContact();
+    const win = window.open(orb.href, "_blank");
+    if (win) win.opener = null;
+    else location.href = orb.href;          // popup blocked: open it here instead
+  };
+
+  // Clicks from a mouse or finger never open; Enter/Space from a keyboard (detail 0) still does.
+  rail.addEventListener("click", (e) => {
+    const orb = e.target.closest(".orb");
+    if (!orb) return;
+    e.preventDefault();
+    if (e.detail === 0) return open(orb);
+    if (Math.abs(offsetFromMiddle(orb)) > 12) rail.scrollBy({ left: offsetFromMiddle(orb), behavior: "smooth" });
+    else { $("swipe").classList.add("flash"); setTimeout(() => $("swipe").classList.remove("flash"), 600); }
+  });
+
+  // Swipe down anywhere on the button strip to open the centred button
+  const PULL_TO_OPEN = 55;                  // px of downward travel that counts as "open"
+  let drag = null;
+  const setPull = (dy) => {
+    if (!current) return;
+    current.style.setProperty("--pull", Math.min(dy, 110) * 0.22 + "px");
+    current.classList.toggle("ready", dy >= PULL_TO_OPEN);
+    $("picked").textContent = dy >= PULL_TO_OPEN ? "Release to open" : current.dataset.label;
+  };
+  const endDrag = (dy) => {
+    actions.classList.remove("pulling");
+    if (current) {
+      current.style.setProperty("--pull", "0px");
+      current.classList.remove("ready");
+      $("picked").textContent = current.dataset.label;
+      if (dy >= PULL_TO_OPEN) open(current);
+    }
+    drag = null;
+  };
+  actions.addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    drag = { x: e.clientX, y: e.clientY, pulling: false };
+  });
+  addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dy = e.clientY - drag.y, dx = Math.abs(e.clientX - drag.x);
+    if (!drag.pulling) {
+      if (dx > 12 && dx > dy) { drag = null; return; }   // sideways: leave it to the scroll
+      if (dy > 10 && dy > dx * 1.2) {
+        drag.pulling = true;
+        actions.classList.add("pulling");
+        $("swipe").style.visibility = "hidden";
+      }
+    }
+    if (drag.pulling) setPull(Math.max(0, dy));
+  });
+  addEventListener("pointerup", (e) => drag && (drag.pulling ? endDrag(e.clientY - drag.y) : (drag = null)));
+  addEventListener("pointercancel", () => drag && (drag.pulling ? endDrag(0) : (drag = null)));
 </script>
 </body>
 </html>
