@@ -8,6 +8,7 @@ and a 3D tilt that follows your finger or mouse.
   **Save contact** to add you to their phone.
 - **Edit your details** in [`config.js`](config.js) (`contactName` is the name saved to phones). The QR never needs to change,
   because it only holds the page link.
+- **Social media icons** come from `socials` in `config.js`; the logos are from [Simple Icons](https://simpleicons.org) (CC0).
 - **Print** from the browser to get a standard 3.5 × 2 in card.
 
 The QR library ([qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), MIT)
