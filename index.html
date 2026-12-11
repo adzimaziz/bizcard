@@ -39,9 +39,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: clamp(20px, 4dvh, 32px);
-    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+    justify-content: flex-start;
+    gap: clamp(22px, 5dvh, 40px);
+    padding: max(16px, env(safe-area-inset-top), 11dvh) 16px max(16px, env(safe-area-inset-bottom));
   }
   /* faint moving grid behind everything */
   body::before {
@@ -260,57 +260,73 @@
   .contacts svg { width: 1em; height: 1em; flex: none; stroke: var(--gold-2); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .contacts a { color: inherit; text-decoration: none; }
 
-  /* ---------- Buttons ---------- */
+  /* ---------- Swipe picker: every action is a round button ---------- */
   .actions {
-    display: flex; flex-direction: column; align-items: center; gap: 12px;
-    width: 100%; max-width: 340px;
+    width: 100%; max-width: 440px;
     animation: fade 1s ease 0.8s both;
   }
-  .save, .wa {
-    --c: 14px; --s: 0px;
-    position: relative;
-    isolation: isolate;
-    width: 100%;
-    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-    text-decoration: none;
-    font: 700 15px/1 "Rajdhani", system-ui, sans-serif;
-    letter-spacing: .22em;
-    text-transform: uppercase;
-    padding: 16px 22px;
-    border: 0;
-    background: rgba(226,189,90,.6);        /* shows through as the 1px outline */
-    color: var(--gold-1);
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .rail {
+    --orb: 62px;
+    display: flex; align-items: center; gap: 18px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* half the rail on each side, so the first and last button can sit in the middle */
+    padding: 16px calc(50% - var(--orb) / 2);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+            mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+  }
+  .rail::-webkit-scrollbar { display: none; }
+  .orb {
+    --k: 0;                                 /* 1 = centred, 0 = far from centre (set by JS) */
+    flex: none;
+    width: var(--orb); height: var(--orb);
+    display: grid; place-items: center;
+    padding: 0;
+    border-radius: 50%;
+    scroll-snap-align: center;
+    background:
+      radial-gradient(circle at 30% 25%, rgba(226,189,90,.16), transparent 60%),
+      linear-gradient(145deg, #151a19, #070909);
+    border: 1.5px solid rgba(226,189,90,.55);
+    box-shadow:
+      0 4px 12px rgba(0,0,0,.5),
+      0 0 calc(var(--k) * 22px) rgba(226,189,90,calc(var(--k) * .55)),
+      inset 0 1px 0 rgba(255,243,207,.12);
+    transform: scale(calc(.78 + var(--k) * .42));
+    opacity: calc(.45 + var(--k) * .55);
+    color: var(--gold-2);
     cursor: pointer;
+    text-decoration: none;
     -webkit-tap-highlight-color: transparent;
   }
-  .save::before {
-    content: "";
-    position: absolute; inset: 1px;
-    --c: 13.6px;
-    background: linear-gradient(rgba(226,189,90,.07), rgba(226,189,90,.07)), #0a0c0b;
-    z-index: -1;
-  }
-  .wa {
-    background: linear-gradient(100deg, var(--gold-3), var(--gold-1) 45%, var(--gold-2));
+  .orb svg { width: 44%; height: 44%; }
+  .orb.primary {                            /* WhatsApp: solid gold */
+    border-color: transparent;
+    background: linear-gradient(135deg, var(--gold-3), var(--gold-1) 45%, var(--gold-2));
     color: #0a0d0c;
   }
-  .wa::after {
-    content: "";
-    position: absolute; inset: 0;
-    background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.6) 50%, transparent 65%);
-    background-size: 300% 100%;
-    animation: btn-shine 3.2s ease-in-out 2s infinite;
-    pointer-events: none;
-    z-index: -1;                           /* behind the label */
+  .orb.primary svg { fill: currentColor; }
+  .orb.outline svg { fill: none; stroke: url(#icon-gold); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .picked {
+    margin-top: 2px;
+    text-align: center;
+    font: 700 15px/1.2 "Rajdhani", system-ui, sans-serif;
+    letter-spacing: .26em;
+    text-transform: uppercase;
+    color: var(--gold-1);
+    min-height: 1.2em;
   }
-  .wa svg { width: 19px; height: 19px; fill: currentColor; flex: none; }
-  @keyframes btn-shine {
-    0%   { background-position: 100% 0; }
-    50%  { background-position: 0% 0; }
-    100% { background-position: 0% 0; }
+  .swipe {
+    margin-top: 6px;
+    text-align: center;
+    font-size: 11px; letter-spacing: .3em; text-transform: uppercase;
+    color: var(--muted);
   }
-  .save:active, .wa:active { transform: scale(.97); }
-  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .swipe span { display: inline-block; animation: nudge 1.6s ease-in-out infinite; }
+  @keyframes nudge { 50% { transform: translateX(6px); } }
 
   /* very narrow phones: drop the tagline so the contacts still fit */
   @media (max-width: 340px) {
@@ -322,43 +338,14 @@
   }
 
   /* short screens (landscape phones) */
-  /* ---------- Social icons ---------- */
-  .socials {
-    display: flex; justify-content: center; gap: clamp(6px, 2vw, 10px);
-    width: 100%;
-    margin-top: 4px;
-  }
-  .socials a {
-    flex: 0 1 46px;
-    aspect-ratio: 1;
-    display: grid; place-items: center;
-    border-radius: 50%;
-    background:
-      radial-gradient(circle at 30% 25%, rgba(226,189,90,.16), transparent 60%),
-      linear-gradient(145deg, #151a19, #070909);
-    border: 1.5px solid rgba(226,189,90,.55);
-    box-shadow: 0 4px 12px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,243,207,.12);
-    transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
-    -webkit-tap-highlight-color: transparent;
-    animation: pop .5s cubic-bezier(.3,1.5,.5,1) backwards;
-    animation-delay: calc(1s + var(--i) * 70ms);
-  }
-  .socials a:hover, .socials a:active {
-    border-color: var(--gold-1);
-    box-shadow: 0 0 14px rgba(226,189,90,.45), inset 0 1px 0 rgba(255,243,207,.2);
-  }
-  .socials a:active { transform: scale(.9); }
-  .socials svg { width: 46%; height: 46%; }
-  @keyframes pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
-
   @media (max-height: 520px) {
-    body { flex-direction: row; gap: 20px; }
+    body { flex-direction: row; justify-content: center; align-items: center; gap: 20px; padding-top: 16px; }
     .stage { max-width: min(440px, 58vw); }
-    .actions { max-width: 300px; }
+    .actions { max-width: 320px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .card, .gold, .actions, .wa::after, body::before, .rule::after, .socials a { animation: none !important; }
+    .card, .gold, .actions, body::before, .rule::after, .swipe span { animation: none !important; }
     .card { transition: none; }
   }
   @media print {
@@ -460,19 +447,22 @@
   </div>
 
   <div class="actions">
- <a class="wa chamfer" id="wa" target="_blank" rel="noopener">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>
-      WhatsApp me now
-    </a>
-    <button class="save chamfer" id="save">Save contact</button>
-    <nav class="socials" id="socials" aria-label="Social media">
-      <!-- gold foil shared by every icon -->
-      <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-        <linearGradient id="icon-gold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#fff3cf"/><stop offset=".45" stop-color="#e2bd5a"/><stop offset="1" stop-color="#9a7420"/>
-        </linearGradient>
-      </svg>
+    <!-- gold foil shared by every icon -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <linearGradient id="icon-gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#fff3cf"/><stop offset=".45" stop-color="#e2bd5a"/><stop offset="1" stop-color="#9a7420"/>
+      </linearGradient>
+    </svg>
+    <nav class="rail" id="rail" aria-label="Contact and social media">
+      <a class="orb primary" id="wa" target="_blank" rel="noopener" data-label="WhatsApp me" aria-label="WhatsApp me">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>
+      </a>
+      <button class="orb outline" id="save" data-label="Save contact" aria-label="Save contact">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+      </button>
     </nav>
+    <div class="picked" id="picked" aria-live="polite"></div>
+    <div class="swipe" id="swipe">Swipe <span>›</span> · tap to open</div>
   </div>
   <div class="hint" id="hint" hidden>Tap the card for 3D motion</div>
 
@@ -617,15 +607,14 @@
   };
   // Social media row, in the order listed in config.js
   const socials = Object.entries(c.socials || {}).filter(([k, url]) => url && SOCIAL_ICONS[k]);
-  socials.forEach(([k, url], i) => {
+  socials.forEach(([k, url]) => {
     const { label, d } = SOCIAL_ICONS[k];
-    const a = Object.assign(document.createElement("a"), { href: url, target: "_blank", rel: "noopener", title: label });
+    const a = Object.assign(document.createElement("a"), { href: url, target: "_blank", rel: "noopener", className: "orb" });
     a.setAttribute("aria-label", label);
-    a.style.setProperty("--i", i);
+    a.dataset.label = label;
     a.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#icon-gold)" d="${d}"/></svg>`;
-    $("socials").append(a);
+    $("rail").append(a);
   });
-  if (!socials.length) $("socials").remove();
 
   const waNumber = (c.whatsapp ?? c.phone ?? "").replace(/\D/g, "");
   if (waNumber) {
@@ -661,6 +650,42 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
+
+  // Swipe picker: the button nearest the middle grows and is named below; tapping a side
+  // button brings it to the middle first, tapping the middle one opens it.
+  const rail = $("rail");
+  const orbs = () => [...rail.querySelectorAll(".orb")];
+  const offsetFromMiddle = (el) => {
+    const r = rail.getBoundingClientRect(), o = el.getBoundingClientRect();
+    return (o.left + o.width / 2) - (r.left + r.width / 2);
+  };
+  let current = null;
+  const update = () => {
+    let best = null, bestDist = Infinity;
+    for (const el of orbs()) {
+      const dist = Math.abs(offsetFromMiddle(el));
+      el.style.setProperty("--k", Math.max(0, 1 - dist / 110).toFixed(3));
+      if (dist < bestDist) { best = el; bestDist = dist; }
+    }
+    if (best !== current) {
+      current = best;
+      $("picked").textContent = best ? best.dataset.label : "";
+    }
+  };
+  let queued = false;
+  rail.addEventListener("scroll", () => {
+    if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; update(); }); }
+  }, { passive: true });
+  rail.addEventListener("scroll", () => ($("swipe").style.visibility = "hidden"), { once: true, passive: true });
+  rail.addEventListener("click", (e) => {
+    const orb = e.target.closest(".orb");
+    if (!orb || Math.abs(offsetFromMiddle(orb)) < 12) return;   // centred: let it open
+    e.preventDefault();
+    e.stopPropagation();                                          // also stops Save contact's own handler
+    rail.scrollBy({ left: offsetFromMiddle(orb), behavior: "smooth" });
+  }, true);
+  addEventListener("resize", update);
+  update();
 </script>
 </body>
 </html>
