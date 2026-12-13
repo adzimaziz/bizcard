@@ -9,7 +9,7 @@ The card is a premium digital business card — black metal with gold foil, a fu
 and a 3D tilt that follows your finger or mouse.
 
 - **Live:** https://4dz.im (home) and https://4dz.im/bc (card)
-- **QR code:** [`qr.png`](qr.png) — scanning it opens the live card, where people tap
+- **QR code:** [`qr.png`](qr.png) — scanning it opens https://4dz.im/bc/, where people tap
   **Save contact** to add you to their phone.
 - **Edit your details** in [`bc/config.js`](bc/config.js) (`contactName` is the name saved to phones). The QR never needs to change,
   because it only holds the page link.
