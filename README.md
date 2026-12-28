@@ -4,6 +4,7 @@ Home page for **4dz.im** plus a premium digital business card at **4dz.im/bc**.
 
 - `index.html` — the home page (photo, name, links to the card, WhatsApp, email and socials).
 - `bc/` — the business card. All details come from [`bc/config.js`](bc/config.js), which the home page also reads.
+- `masbah/` — short link: **4dz.im/masbah** opens the family tree app, which lives in the masbahtree repo.
 
 The card is a premium digital business card — black metal with gold foil, a futuristic Orbitron/Rajdhani type, an animated holographic edge and shine,
 and a 3D tilt that follows your finger or mouse.
